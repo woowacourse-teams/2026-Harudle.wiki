@@ -16,7 +16,7 @@
 
 ### FE | 타입스크립트
 
-- [테스트 전략 및 자동화](/woowacourse-teams/2026-Harudle/wiki/%5BFE%5D-%ED%85%8C%EC%8A%A4%ED%8A%B8-%EC%A0%84%EB%9E%B5-%EC%88%98%EB%A6%BD-%EB%B0%8F-%EC%A7%80%EA%B8%88%EA%B9%8C%EC%A7%80-%EA%B5%AC%ED%98%84%ED%95%9C-%EC%A3%BC%EC%9A%94-%EA%B8%B0%EB%8A%A5%EC%97%90-%EB%8C%80%ED%95%9C-%EC%9E%90%EB%8F%99%ED%99%94%EB%90%9C-%ED%85%8C%EC%8A%A4%ED%8A%B8-%EC%9E%91%EC%84%B1)
+- [타입스크립트 사용기준 및 규칙](/woowacourse-teams/2026-Harudle/wiki/%5BFE%5D-TypeScript-%EC%82%AC%EC%9A%A9-%EA%B8%B0%EC%A4%80-%EC%88%98%EB%A6%BD-%EB%B0%8F-%EB%9F%B0%ED%83%80%EC%9E%84-%ED%83%80%EC%9E%85-%EC%95%88%EC%A0%84%EC%84%B1-%ED%99%95%EB%B3%B4)
 
 ### FE | 테스트
 
