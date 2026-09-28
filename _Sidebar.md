@@ -13,6 +13,7 @@
 - [배포 자동화](/woowacourse-teams/2026-Harudle/wiki/%5BFE%5D-%EB%B0%B0%ED%8F%AC-%EC%9E%90%EB%8F%99%ED%99%94-%ED%99%98%EA%B2%BD-%EA%B5%AC%EC%B6%95)
 - [시맨틱 버저닝](/woowacourse-teams/2026-Harudle/wiki/%5BFE%5D-%EC%8B%9C%EB%A7%A8%ED%8B%B1-%EB%B2%84%EC%A0%80%EB%8B%9D-%EC%A0%81%EC%9A%A9)
 - [사용자 행동 모니터링](/woowacourse-teams/2026-Harudle/wiki/%5BFE%5D-%EC%82%AC%EC%9A%A9%EC%9E%90-%ED%96%89%EB%8F%99-%EB%AA%A8%EB%8B%88%ED%84%B0%EB%A7%81-%ED%99%98%EA%B2%BD-%EA%B5%AC%EC%B6%95)
+- [에러 트래킹](https://github.com/woowacourse-teams/2026-Harudle/wiki/%EC%97%90%EB%9F%AC-%ED%8A%B8%EB%9E%98%ED%82%B9-%ED%99%98%EA%B2%BD-%EA%B5%AC%EC%B6%95)
 
 ### FE | 타입스크립트
 
