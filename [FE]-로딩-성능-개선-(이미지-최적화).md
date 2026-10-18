@@ -102,6 +102,22 @@ Network에서 확인한 결과, 정상 이미지 4개의 개별 요청에 약 20
 
 web.dev의 [이미지 성능 가이드](https://web.dev/learn/performance/image-performance)는 대부분의 경우 DPR 3에 맞춘 이미지의 추가 선명도를 사람이 충분히 구분하기 어려워, 더 작은 이미지를 활용할 여지가 있다고 설명한다. 이를 참고해 DPR 2 수준을 기준으로 선명도와 전송량의 균형을 고려했다.
 
+### 화질과 로딩 속도 사이에서 선택하기
+
+이미지를 줄이면서 화질 차이가 서비스 이용에 영향을 주는지도 확인했다. 목록에서는 대사를 자세히 읽기보다 그림을 알아보고 일기를 선택하는 것이 중요하므로, 이 역할을 유지하는 범위에서 화질 차이를 허용할 수 있다고 판단했다.
+
+상세 이미지는 만화의 글자와 선이 중요해 팀원들에게 원본과 WebP의 화질 차이에 대한 의견을 물었다. 두 이미지를 나란히 놓고 의도적으로 비교하지 않는 이상 차이를 느끼기 어렵다는 의견을 받았다.
+
+이를 바탕으로 원본 화질을 그대로 유지하기보다, 사용자가 만화를 읽는 데 지장이 없는 수준에서 전송량과 로딩 시간을 줄이는 쪽을 선택했다.
+
+동일한 이미지의 원본 PNG와 상세용 960px WebP 비교
+
+| 원본 PNG | 상세용 960px WebP |
+|---|---|
+| ![원본 PNG](https://github.com/user-attachments/assets/dae08d82-f9d1-4926-95c2-9a09b74863a6) | ![상세용 960px WebP](https://github.com/user-attachments/assets/598e3e07-38dc-4cf5-a6e0-0f1765d7ebc1) |
+
+[원본 PNG 파일](https://github.com/user-attachments/assets/dae08d82-f9d1-4926-95c2-9a09b74863a6) · [960px WebP 파일](https://github.com/user-attachments/assets/598e3e07-38dc-4cf5-a6e0-0f1765d7ebc1)
+
 ## 5단계. 개선 후 다시 측정하기
 
 ### 5-1. 이미지당 평균 전송량: 약 1,102kB → 13.1kB
