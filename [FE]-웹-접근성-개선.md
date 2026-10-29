@@ -131,7 +131,7 @@ const handleLike = (): void => {
 
 #### Before ,  Tab 탐색
 
-> **[영상 1 삽입 위치] 개선 전, Tab으로 이동했을 때**
+> **개선 전, Tab으로 이동했을 때**
 
 https://github.com/user-attachments/assets/6d3de4ca-bc97-4121-a0a0-4552151b03cb
 
@@ -139,7 +139,7 @@ https://github.com/user-attachments/assets/6d3de4ca-bc97-4121-a0a0-4552151b03cb
 
 #### After ,  Tab 탐색
 
-> **[영상 2 삽입 위치] 개선 후, Tab으로 이동했을 때**
+> **개선 후, Tab으로 이동했을 때**
 
 https://github.com/user-attachments/assets/65c35015-b3bc-4828-a013-9145017acbb1
 
@@ -151,14 +151,14 @@ https://github.com/user-attachments/assets/65c35015-b3bc-4828-a013-9145017acbb1
 
 #### Before ,  방향키 탐색
 
-> **[영상 3 삽입 위치] 개선 전, 방향키로 이동했을 때**
+> **개선 전, 방향키로 이동했을 때**
 
 https://github.com/user-attachments/assets/10d977dd-17d8-4873-94e4-670a45ac4e49
 
 
 #### After ,  방향키 탐색
 
-> **[영상 4 삽입 위치] 개선 후, 방향키로 이동했을 때**
+> **개선 후, 방향키로 이동했을 때**
 
 https://github.com/user-attachments/assets/6cfe8306-309c-4ccf-8d42-9f76ab3d2955
 
