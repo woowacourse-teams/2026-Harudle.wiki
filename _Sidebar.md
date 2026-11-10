@@ -31,6 +31,7 @@
 ### FE | 성능 개선
 
 - [로딩 성능 개선 (이미지 최적화)](/woowacourse-teams/2026-Harudle/wiki/%5BFE%5D-%EB%A1%9C%EB%94%A9-%EC%84%B1%EB%8A%A5-%EA%B0%9C%EC%84%A0-%28%EC%9D%B4%EB%AF%B8%EC%A7%80-%EC%B5%9C%EC%A0%81%ED%99%94%29)
+- [렌더링 성능 개선](/woowacourse-teams/2026-Harudle/wiki/%5BFE%5D-%EB%A0%8C%EB%8D%94%EB%A7%81-%EC%84%B1%EB%8A%A5-%EA%B0%9C%EC%84%A0)
 
 ### FE | 접근성
 
