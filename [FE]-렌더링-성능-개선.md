@@ -35,6 +35,10 @@ macOS의 Chrome에서 React 19.2.8 개발 서버와 MSW를 사용했다. 화면 
 | :---: | :---: |
 | ![더 보기 개선 전 Profiler](https://raw.githubusercontent.com/wiki/woowacourse-teams/2026-Harudle/images/rendering-performance/feed-profiler-before.png) | ![더 보기 개선 후 Profiler](https://raw.githubusercontent.com/wiki/woowacourse-teams/2026-Harudle/images/rendering-performance/feed-profiler-after.png) |
 
+| 개선 전 | 개선 후 |
+| :---: | :---: |
+| [더 보기 개선 전 영상](https://github.com/user-attachments/assets/7a50f626-4f2d-4c46-b7b5-c7b57d5e9fd2) | [더 보기 개선 후 영상](https://github.com/user-attachments/assets/cd04b759-a2aa-4692-a079-61479b729d83) |
+
 > 지금은 첫 피드 화면이 20개밖에 없는데, 더보기 횟수를 증가시키면 증가시킬수록 효과가 더 좋아질 것이다.
 
 ## 2. 토스트가 뜨고 사라질 때 피드 리렌더링 줄이기
@@ -58,3 +62,12 @@ macOS의 Chrome에서 React 19.2.8 개발 서버와 MSW를 사용했다. 화면 
 | :---: | :---: |
 | **토스트 표시**<br>![표시 개선 전](https://raw.githubusercontent.com/wiki/woowacourse-teams/2026-Harudle/images/rendering-performance/toast-profiler-before-show.png) | **토스트 표시**<br>![표시 개선 후](https://raw.githubusercontent.com/wiki/woowacourse-teams/2026-Harudle/images/rendering-performance/toast-profiler-after-show.png) |
 | **토스트 제거**<br>![제거 개선 전](https://raw.githubusercontent.com/wiki/woowacourse-teams/2026-Harudle/images/rendering-performance/toast-profiler-before-dismiss.png) | **토스트 제거**<br>![제거 개선 후](https://raw.githubusercontent.com/wiki/woowacourse-teams/2026-Harudle/images/rendering-performance/toast-profiler-after-dismiss.png) |
+
+| 개선 전 | 개선 후 |
+| :---: | :---: |
+| [토스트 개선 전 영상](https://github.com/user-attachments/assets/6974748b-2570-492c-ab50-f6e1d9dd12a2) | [토스트 개선 후 영상](https://github.com/user-attachments/assets/b8683537-b96d-4f90-84b1-a8e2fb42cf9c) |
+
+
+
+
+
