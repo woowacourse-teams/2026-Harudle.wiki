@@ -42,7 +42,9 @@ AWS 내부가 아닌 일반 인터넷 환경에서 각 도메인에 요청을 �
 | `https://harudle.com` | `308 Permanent Redirect` | `https://www.harudle.com`으로 이동 |
 | `https://dev.harudle.com` | `200 OK` | 개발 서버 정상 접속, `X-Robots-Tag: noindex, nofollow` 응답 확인 |
 
-> 📷 캡처: 팀 밖 기기에서 `https://www.harudle.com`, `https://dev.harudle.com`에 접속한 화면과 개발자 도구의 `X-Robots-Tag` 응답 헤더
+| 운영 `www.harudle.com` | 개발 `dev.harudle.com` |
+| :---: | :---: |
+| <img src="https://raw.githubusercontent.com/wiki/woowacourse-teams/2026-Harudle/images/deploy-automation/01-prod.png" alt="운영 서버 접속 화면" width="300"> | <img src="https://raw.githubusercontent.com/wiki/woowacourse-teams/2026-Harudle/images/deploy-automation/01-dev.png" alt="개발 서버 접속 화면" width="300"> |
 
 운영과 개발 서버 모두 팀 밖에서 HTTPS URL로 바로 접속할 수 있습니다.
 
@@ -76,16 +78,33 @@ CodeDeploy(`appspec.yml`)는 네 단계로 컨테이너를 교체합니다.
 
 ### 2-2. 확인 방법과 결과
 
-최근 배포 두 건의 PR 병합 시각과 서버 `bundle.js`의 `Last-Modified`(CodeBuild 빌드 시각)를 비교했습니다.
+가장 최근 운영 배포인 PR #613(`stage` → `main`)의 검사 결과와 배포 기록을 확인했습니다.
 
-| 배포 | 병합 시각 (UTC) | 서버 `bundle.js` `Last-Modified` (UTC) |
-| --- | --- | --- |
-| PR #612 `dev` → `stage` (dev 서버) | 2026-11-18 09:29:03 | 2026-11-18 09:32:08 |
-| PR #613 `stage` → `main` (운영) | 2026-11-19 02:27:16 | 2026-11-19 02:29:17 |
+PR #613에서는 `Frontend Test`를 포함한 네 가지 검사가 모두 통과했습니다.
 
-두 배포 모두 병합 2~3분 뒤 사람 개입 없이 빌드가 시작됐습니다.
+![PR #613 검사 결과](https://raw.githubusercontent.com/wiki/woowacourse-teams/2026-Harudle/images/deploy-automation/02-github-checks.png)
 
-> 📷 캡처: GitHub PR의 `Frontend Test` 통과 화면, CodePipeline 실행 기록, CodeDeploy 단계별(BeforeInstall ~ ValidateService) 성공 화면
+병합하자 `harudle-prod-pipeline`이 병합 커밋 `b46e1793`을 감지해 Source, Build, Deploy 단계를 차례로 실행했습니다. 세 단계 모두 성공했습니다.
+
+![harudle-prod-pipeline 단계별 결과](https://raw.githubusercontent.com/wiki/woowacourse-teams/2026-Harudle/images/deploy-automation/02-codepipeline.png)
+
+![harudle-prod-pipeline 실행 기록](https://raw.githubusercontent.com/wiki/woowacourse-teams/2026-Harudle/images/deploy-automation/02-codepipeline-history.png)
+
+CodeDeploy에서는 운영 EC2 인스턴스의 수명 주기 이벤트가 모두 성공했습니다. ApplicationStop, DownloadBundle, Install은 CodeDeploy가 기본으로 실행하는 단계입니다.
+
+![CodeDeploy 수명 주기 이벤트](https://raw.githubusercontent.com/wiki/woowacourse-teams/2026-Harudle/images/deploy-automation/02-codedeploy.png)
+
+시간 순서로 정리하면 다음과 같습니다. (2026-11-19, 한국 시간)
+
+| 시각 | 진행 |
+| --- | --- |
+| 11:27:16 | PR #613 `stage` → `main` 병합 |
+| 11:27 | CodePipeline이 `b46e1793`을 감지하고 실행 시작 |
+| 11:29:17 | CodeBuild에서 `bundle.js` 빌드 (서버 응답의 `Last-Modified`) |
+| 11:30:06 ~ 11:31:41 | CodeDeploy가 컨테이너를 교체하고 ValidateService까지 완료 |
+| 11:32 | 파이프라인 완료 (총 4분 49초) |
+
+병합 뒤 약 5분 만에 사람 개입 없이 운영 서버까지 반영됐습니다. 개발 서버도 같은 방식으로, PR #612(`dev` → `stage`)를 2026-11-18 18:29:03에 병합하고 3분 뒤인 18:32:08에 `bundle.js`가 빌드됐습니다.
 
 PR 검증부터 EC2 컨테이너 교체와 상태 검사까지 자동으로 이어집니다.
 
@@ -117,7 +136,11 @@ location / {
 | 재검증 요청 | `If-None-Match: "6afe5efd-db41f"` | `304 Not Modified` (본문 없음) |
 | 버전 일치 | 운영 `bundle.js` 내부 버전 vs `main`의 `frontend/web/package.json` | 둘 다 `2.7.0`으로 일치 |
 
-> 📷 캡처: 설정 페이지의 `버전 2.7.0` 표시 화면, 개발자 도구 Network 탭의 `bundle.js` `304 Not Modified` 응답 및 `Cache-Control: no-cache` 헤더
+![운영 서버 HTTPS와 캐시 응답 확인](https://raw.githubusercontent.com/wiki/woowacourse-teams/2026-Harudle/images/deploy-automation/04-http-cache.png)
+
+설정 페이지에서도 운영 서버에 `버전 2.7.0`이 표시되는 것을 확인했습니다.
+
+<img src="https://raw.githubusercontent.com/wiki/woowacourse-teams/2026-Harudle/images/deploy-automation/03-settings-version.png" alt="설정 페이지 버전 2.7.0 표시" width="300">
 
 배포 뒤 사용자가 페이지에 접속하면 캐시를 지우지 않아도 최신 버전을 받습니다. 변경이 없을 때는 `304` 응답으로 본문을 다시 받지 않습니다.
 
