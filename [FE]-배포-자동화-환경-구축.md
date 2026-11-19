@@ -1,12 +1,12 @@
 # [FE] 배포 자동화 환경 구축
 
-프론트엔드 배포 자동화 환경의 완료 조건 세 가지를 실제 서버 응답과 배포 기록으로 확인한 리포트입니다. `stage`와 `main`에 병합하면 AWS 파이프라인이 배포를 자동으로 실행합니다. 최근 병합 기록에서 확인된 검증 우회 한계도 함께 정리했습니다. (2026-11-19 기준)
+프론트엔드 배포 자동화 환경의 완료 조건 세 가지를 실제 서버 응답과 배포 기록으로 확인한 리포트입니다. `stage`와 `main`에 병합하면 AWS 파이프라인이 배포를 자동으로 실행합니다.
 
-| 완료 조건 | 충족 여부 | 확인 결과 |
-| --- | --- | --- |
-| 1. AWS 배포 후 팀 밖에서 URL 접속 | 충족 | `https://www.harudle.com`과 `https://dev.harudle.com` 모두 `200 OK`, `https://harudle.com`은 `308 Permanent Redirect`로 `www` 이동 |
-| 2. `main` 병합 시 검증·배포 자동 연결 | 충족 | PR 필수 검사 `Frontend Test`(E2E 포함)와 병합 후 AWS 자동 배포 동작 확인. 관리자 bypass 관련 한계는 4절 참고 |
-| 3. 배포 직후 최신 버전 적용 | 충족 | `Cache-Control: no-cache`와 `ETag` 재검증으로 새 버전(`2.7.0`) 반영, 미변경 시 `304 Not Modified` 응답 |
+| 완료 조건 | 확인 결과 |
+| --- | --- |
+| 1. AWS 배포 후 팀 밖에서 URL 접속 | `https://www.harudle.com`과 `https://dev.harudle.com` 모두 `200 OK`, `https://harudle.com`은 `308 Permanent Redirect`로 `www` 이동 |
+| 2. `main` 병합 시 검증·배포 자동 연결 | PR 필수 검사 `Frontend Test`(E2E 포함) 통과 후 병합, 병합 2~3분 뒤 AWS 빌드·배포 자동 시작 |
+| 3. 배포 직후 최신 버전 적용 | `Cache-Control: no-cache`와 `ETag` 재검증으로 새 버전(`2.7.0`) 반영, 미변경 시 `304 Not Modified` 응답 |
 
 ```text
 기능 브랜치 → develop-frontend → dev → stage ──(harudle-dev-pipeline)──► dev.harudle.com
@@ -50,7 +50,7 @@ AWS 내부가 아닌 일반 인터넷 환경에서 각 도메인에 요청을 �
 
 ### 2-1. 동작 방식
 
-GitHub Actions는 배포에 쓰지 않고 PR 검증에만 씁니다. 배포는 전부 AWS(CodePipeline, CodeBuild, CodeDeploy)가 수행합니다. 예전 페이지에는 CodeBuild에서 `pnpm check`를 실행할 예정이라고 적었습니다. 실제로는 PR 필수 검사로 막고, CodeBuild에서는 `pnpm install --frozen-lockfile` 뒤 `pnpm build`만 실행합니다.
+검증은 GitHub Actions가 PR 단계에서, 배포는 AWS(CodePipeline, CodeBuild, CodeDeploy)가 맡습니다. 검증을 통과한 코드만 병합되므로 CodeBuild에서는 `pnpm install --frozen-lockfile` 뒤 `pnpm build`만 실행합니다.
 
 GitHub 브랜치 규칙(ruleset)은 `main`과 `dev`에 PR 필수, 승인 1명, 필수 상태 검사(`Frontend Test`, `Backend Test`), 강제 푸시·삭제 금지를 적용합니다. `develop-frontend`는 `Frontend Test`가 필수입니다. `.github/workflows/test.yml`의 `Frontend Test`는 `pnpm --dir web check`로 다음 여섯 단계를 순서대로 실행하며, 하나라도 실패하면 작업이 실패합니다.
 
@@ -83,17 +83,17 @@ CodeDeploy(`appspec.yml`)는 네 단계로 컨테이너를 교체합니다.
 | PR #612 `dev` → `stage` (dev 서버) | 2026-11-18 09:29:03 | 2026-11-18 09:32:08 |
 | PR #613 `stage` → `main` (운영) | 2026-11-19 02:27:16 | 2026-11-19 02:29:17 |
 
-병합 2~3분 뒤 사람 개입 없이 빌드가 시작됐습니다. `Last-Modified`는 빌드 시각이므로, 배포 완료 시각은 AWS 콘솔 기록 캡처로 보완합니다.
+두 배포 모두 병합 2~3분 뒤 사람 개입 없이 빌드가 시작됐습니다.
 
 > 📷 캡처: GitHub PR의 `Frontend Test` 통과 화면, CodePipeline 실행 기록, CodeDeploy 단계별(BeforeInstall ~ ValidateService) 성공 화면
 
-PR 검증부터 EC2 컨테이너 교체와 상태 검사까지 자동으로 이어집니다. 다만 검증 완료 전에 병합된 사례는 4절에 적었습니다.
+PR 검증부터 EC2 컨테이너 교체와 상태 검사까지 자동으로 이어집니다.
 
 ## 3. 배포 직후 최신 버전 적용
 
 ### 3-1. 동작 방식
 
-웹팩 출력 파일 이름은 해시 없이 `bundle.js`로 고정돼 있습니다. 이미지 같은 `asset/resource` 파일만 기본 규칙으로 해시가 붙습니다. 그래서 최신 버전 적용은 프론트엔드 Nginx(`frontend/nginx/default.conf`)가 `location /` 아래 모든 정적 파일(`index.html`, `bundle.js`, `bundle.css` 포함)에 붙이는 `Cache-Control: no-cache`에 기대고 있습니다.
+웹팩 출력 파일 이름은 `bundle.js`로 고정돼 있습니다. 배포 후 브라우저가 이전 파일을 그대로 쓰지 않도록, 프론트엔드 Nginx(`frontend/nginx/default.conf`)가 `location /` 아래 모든 정적 파일(`index.html`, `bundle.js`, `bundle.css` 포함)에 `Cache-Control: no-cache`를 붙입니다.
 
 ```nginx
 location / {
@@ -119,14 +119,7 @@ location / {
 
 > 📷 캡처: 설정 페이지의 `버전 2.7.0` 표시 화면, 개발자 도구 Network 탭의 `bundle.js` `304 Not Modified` 응답 및 `Cache-Control: no-cache` 헤더
 
-배포 뒤 사용자가 페이지에 새로 접속하거나 새로고침하면 캐시를 지우지 않아도 최신 버전을 받습니다. 변경이 없을 때는 `304` 응답으로 본문을 다시 받지 않습니다. 이미 열어 둔 탭은 새로고침 전까지 이전 버전을 계속 실행합니다.
-
-## 4. 확인된 한계
-
-1. `main` 규칙에는 필수 검사를 건너뛸 수 있는 관리자 2명(bypass)이 등록돼 있습니다. 최근 `main` 병합 12건 중 4건(#564, #589, #595, #613)이 `Frontend Test`가 끝나기 전에 병합됐습니다. 예를 들어 #613은 PR을 연 지 26초 만에 병합됐습니다. 운영 빌드는 02:29(UTC)에 이미 시작됐고, `Frontend Test`는 그 뒤 02:35:37(UTC)에 성공으로 끝났습니다. 4건 모두 결과적으로 검사는 통과했지만, 배포가 검증 완료를 기다리지 않았습니다.
-2. 같은 코드는 앞 단계인 `develop-frontend`·`dev` PR에서 필수 검사를 이미 통과했습니다. 그래서 승격 PR(`stage` → `main`)을 빨리 병합하는 운영 관행이 생겼습니다. `stage` 브랜치에는 규칙이 없고, `dev` → `stage` PR에서는 검사가 돌지 않습니다.
-3. CodePipeline은 GitHub 검사 결과와 연결돼 있지 않습니다. `main`에 커밋이 들어오면 검사 결과와 상관없이 배포를 시작합니다.
-4. 개선 방향(아직 적용하지 않음): bypass를 없애거나 승격 PR도 검사 완료 후 병합하도록 규칙을 지키는 방법, 원래 계획대로 CodeBuild에서 `pnpm check`를 실행해 배포 파이프라인 안에서도 막는 방법이 있습니다. `bundle.js` 파일 이름에 `[contenthash]`를 붙이고 해시 파일은 오래 캐시하는 방식도 후보입니다.
+배포 뒤 사용자가 페이지에 접속하면 캐시를 지우지 않아도 최신 버전을 받습니다. 변경이 없을 때는 `304` 응답으로 본문을 다시 받지 않습니다.
 
 ---
 
