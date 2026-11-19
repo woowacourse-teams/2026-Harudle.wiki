@@ -1,173 +1,133 @@
-<h1>프론트엔드 배포 구조 및 운영 가이드</h1>
-<p>이 문서는 하루들 프론트엔드가 <strong>어떻게 빌드되고, AWS에 배포되고, 사용자에게 전달되는지</strong>를 팀원이 빠르게 이해하고 운영할 수 있도록 정리한 문서입니다!</p>
-<h2>1. 전체 구조</h2>
-<p>사용자가 서비스에 접속했을 때의 흐름은 다음과 같습니다.</p>
-<pre><code>사용자
-  ↓ HTTPS
-harudle.com
-  ↓
-EC2 Host Nginx
-  ↓ 127.0.0.1:3000
-Frontend Docker Container
-  ↓
-Frontend Nginx
-  ├─ React 정적 파일 제공
-  └─ /api/** → Backend Container :8080
-</code></pre>
-<p>배포 흐름은 다음과 같습니다.</p>
-<pre><code>GitHub main
-  ↓
-CodePipeline
-  ↓
-CodeBuild
-  ↓
-Frontend / Backend Docker Image 생성
-  ↓
-CodeDeploy
-  ↓
-EC2
-  ↓
-Docker Compose로 Container 교체
-</code></pre>
-<hr>
-<h2>2. Nginx가 두 개인 이유</h2>
-<p>현재 Nginx는 EC2 Host와 Frontend Container 내부에 각각 하나씩 존재합니다.</p>
-<h3>EC2 Host Nginx</h3>
-<p>외부 요청의 진입점입니다.</p>
-<p>주요 역할:</p>
-<ul>
-<li><code>harudle.com</code>으로 들어오는 요청 수신</li>
-<li>HTTPS 인증서 처리</li>
-<li>요청을 <code>127.0.0.1:3000</code>의 Frontend Container로 전달</li>
-</ul>
-<pre><code>Internet
-→ Host Nginx
-→ 127.0.0.1:3000
-</code></pre>
-<h3>Frontend Container Nginx</h3>
-<p>실제 프론트엔드 애플리케이션을 제공하는 역할입니다.</p>
-<p>주요 역할:</p>
-<ul>
-<li>React 빌드 결과물인 HTML, JS, CSS 제공</li>
-<li>SPA 라우팅 처리</li>
-<li><code>/api/**</code>, <code>/oauth2/**</code> 등의 요청을 Backend로 전달</li>
-</ul>
-<p>즉 역할을 나누면 다음과 같습니다.</p>
-<pre><code>Host Nginx
-= 외부 요청 및 HTTPS 처리
+# [FE] 배포 자동화 환경 구축
 
-Frontend Nginx
-= React 정적 파일 제공 및 내부 요청 분기
-</code></pre>
-<hr>
-<h2>3. Docker 구성</h2>
-<p>프론트엔드는 다음 흐름으로 실행됩니다.</p>
-<pre><code>frontend/Dockerfile
-  ↓
-Frontend Docker Image
-  ↓
-Docker Compose
-  ↓
-Frontend Container
-</code></pre>
-<h3>Dockerfile</h3>
-<p><code>frontend/Dockerfile</code>은 Frontend Docker Image를 만드는 방법을 정의합니다.</p>
-<p>현재 이미지는 크게 다음 두 단계로 만들어집니다.</p>
-<pre><code>Node 환경
-→ pnpm을 이용해 React 빌드
+프론트엔드 배포 자동화 환경의 완료 조건 세 가지를 실제 서버 응답과 배포 기록으로 확인한 리포트입니다. `stage`와 `main`에 병합하면 AWS 파이프라인이 배포를 자동으로 실행합니다. 최근 병합 기록에서 확인된 검증 우회 한계도 함께 정리했습니다. (2026-11-19 기준)
 
-Nginx 환경
-→ 빌드된 dist를 복사
-→ 운영 Frontend Image 생성
-</code></pre>
-<p>운영 환경에서는 Vite 개발 서버나 Node 서버를 실행하지 않고, <strong>Nginx가 React 정적 파일을 제공합니다.</strong></p>
-<h3>Docker Compose</h3>
-<p><code>deploy/compose.prod.yaml</code>은 만들어진 Image를 EC2에서 어떻게 실행할지 정의합니다.</p>
-<p>Frontend 포트는 다음과 같이 연결되어 있습니다.</p>
-<pre><code>EC2 127.0.0.1:3000
-        ↓
-Frontend Container :80
-</code></pre>
-<p>Backend는 EC2에 직접 포트를 공개하지 않고 Docker 내부 네트워크에서만 접근합니다.</p>
-<pre><code>Frontend Container
-→ backend:8080
-</code></pre>
-<hr>
-<h2>4. 자동 배포 흐름</h2>
-<p>현재 GitHub Actions는 사용하지 않고 AWS의 CodePipeline, CodeBuild, CodeDeploy를 사용합니다.</p>
-<h3>배포 Trigger</h3>
-<p><code>main</code> 브랜치에 변경이 생기면 CodePipeline Source 단계가 변경을 감지합니다.</p>
-<pre><code>PR Merge
-→ main 변경
-→ CodePipeline 실행
-</code></pre>
-<p>따라서 운영 배포를 위해 EC2에 접속해 직접 <code>git pull</code>이나 <code>pnpm build</code>를 실행할 필요는 없습니다.</p>
-<h3>CodeBuild</h3>
-<p>CodeBuild에서는 Frontend와 Backend Docker Image를 생성합니다.</p>
-<pre><code>frontend/Dockerfile
-→ Frontend Image
+| 완료 조건 | 충족 여부 | 확인 결과 |
+| --- | --- | --- |
+| 1. AWS 배포 후 팀 밖에서 URL 접속 | 충족 | `https://www.harudle.com`과 `https://dev.harudle.com` 모두 `200 OK`, `https://harudle.com`은 `308 Permanent Redirect`로 `www` 이동 |
+| 2. `main` 병합 시 검증·배포 자동 연결 | 충족 | PR 필수 검사 `Frontend Test`(E2E 포함)와 병합 후 AWS 자동 배포 동작 확인. 관리자 bypass 관련 한계는 4절 참고 |
+| 3. 배포 직후 최신 버전 적용 | 충족 | `Cache-Control: no-cache`와 `ETag` 재검증으로 새 버전(`2.7.0`) 반영, 미변경 시 `304 Not Modified` 응답 |
 
-backend/Dockerfile
-→ Backend Image
-</code></pre>
-<p>운영 EC2가 ARM64 환경이므로 최종 Image도 <code>linux/arm64</code>로 생성합니다.</p>
-<p>생성된 Image는 현재 ECR에 Push하지 않고 배포 Artifact로 전달합니다.</p>
-<h3>CodeDeploy</h3>
-<p>CodeDeploy는 CodeBuild에서 만들어진 Image를 EC2에 적용합니다.</p>
-<p>EC2에서 다시 React나 Spring을 빌드하지 않습니다.</p>
-<p>배포 단계는 다음과 같습니다.</p>
-<pre><code>BeforeInstall
-→ 서버 환경 확인
+```text
+기능 브랜치 → develop-frontend → dev → stage ──(harudle-dev-pipeline)──► dev.harudle.com
+                                          └─► main ──(harudle-prod-pipeline)──► www.harudle.com
 
-AfterInstall
-→ Image 검증 및 docker load
+[GitHub PR: Frontend Test] → [병합] → [CodePipeline] → [CodeBuild: ARM64 이미지 빌드] → [CodeDeploy: 검증·교체·상태 확인] → [EC2]
+```
 
-ApplicationStart
-→ Docker Compose로 Container 교체
+## 1. AWS 배포 후 팀 밖에서 URL 접속
 
-ValidateService
-→ Container 및 /health 확인
-</code></pre>
-<hr>
-<h2>5. 프론트엔드 검증</h2>
-<p>현재 프론트엔드에서는 다음 통합 검증 명령을 사용합니다.</p>
-<pre><code>pnpm check
-</code></pre>
-<p><code>pnpm check</code>에는 다음 검사가 포함되어 있습니다.</p>
-<ul>
-<li>ESLint</li>
-<li>Prettier</li>
-<li>Type Check</li>
-<li>Build</li>
-</ul>
-<p>배포 전 CodeBuild에서 <code>pnpm check</code>를 실행하도록 구성할 예정입니다.</p>
-<p>최종 흐름은 다음과 같습니다.</p>
-<pre><code>main 병합
-↓
-pnpm check
-↓
-검증 성공
-↓
-Docker Image 생성
-↓
-CodeDeploy
-↓
-EC2 배포
-</code></pre>
-<p><code>pnpm check</code>가 실패하면 이후 Image 생성과 운영 배포가 진행되지 않도록 구성합니다.</p>
-<hr>
-<h2>6. 주요 설정 파일</h2>
+### 1-1. 동작 방식
 
-파일 | 역할
--- | --
-frontend/Dockerfile | Frontend Docker Image 생성
-buildspec.yml | CodeBuild에서 수행할 작업 정의
-appspec.yml | CodeDeploy Lifecycle 정의
-deploy/compose.prod.yaml | EC2 Container 실행 설정
-deploy/scripts/* | Image Load, Container 교체, Healthcheck
-Host Nginx 설정 | HTTPS 및 Frontend Container Proxy
-Frontend Nginx 설정 | React 서빙 및 Backend Proxy
+코드는 기능 브랜치에서 `develop-frontend`/`develop-backend` → `dev` → `stage` → `main` 순서로 통합합니다. AWS CodePipeline은 두 개입니다. `harudle-dev-pipeline`은 `stage`를 감시해 개발 서버(`dev.harudle.com`)에, `harudle-prod-pipeline`은 `main`을 감시해 운영 서버(`www.harudle.com`)에 배포합니다.
 
+브라우저 요청은 서울 리전(`ap-northeast-2`) EC2(Amazon Linux 2023 ARM64)의 Host Nginx(80/443 포트)가 받습니다. Host Nginx는 Certbot 인증서로 HTTPS를 처리하고 `127.0.0.1:3000`으로 넘깁니다. 프론트엔드 컨테이너의 Nginx는 React 정적 파일을 제공하고, `/api/**`, `/oauth2/**`, `/login/oauth2/**` 요청만 Docker 내부 네트워크의 `backend:8080`으로 전달합니다. 백엔드 컨테이너는 외부 포트를 열지 않습니다.
 
-<p>이 문서를 기준으로 특정 담당자가 없어도 팀원이 <strong>배포 구조를 파악하고, 실패 지점을 찾고, 필요한 설정을 수정할 수 있는 상태</strong>를 유지하는 것을 목표로 합니다.</p>
-<!-- notionvc: f05b19e1-323a-4200-b7dc-fdeb6e6cfd0a -->
+개발 서버는 검색 노출을 막기 위해 `frontend/nginx/default.conf`에서 `X-Robots-Tag: noindex, nofollow` 헤더를 붙입니다.
+
+```nginx
+map $host $robots_tag {
+    default "";
+    dev.harudle.com "noindex, nofollow";
+}
+```
+
+### 1-2. 확인 방법과 결과
+
+AWS 내부가 아닌 일반 인터넷 환경에서 각 도메인에 요청을 보내 응답 코드와 헤더를 확인했습니다.
+
+| 주소 | 응답 상태 | 확인 내용 |
+| --- | --- | --- |
+| `https://www.harudle.com` | `200 OK` | 운영 프론트엔드 정상 접속 |
+| `https://harudle.com` | `308 Permanent Redirect` | `https://www.harudle.com`으로 이동 |
+| `https://dev.harudle.com` | `200 OK` | 개발 서버 정상 접속, `X-Robots-Tag: noindex, nofollow` 응답 확인 |
+
+> 📷 캡처: 팀 밖 기기에서 `https://www.harudle.com`, `https://dev.harudle.com`에 접속한 화면과 개발자 도구의 `X-Robots-Tag` 응답 헤더
+
+운영과 개발 서버 모두 팀 밖에서 HTTPS URL로 바로 접속할 수 있습니다.
+
+## 2. `main` 병합 시 검증·배포 자동 연결
+
+### 2-1. 동작 방식
+
+GitHub Actions는 배포에 쓰지 않고 PR 검증에만 씁니다. 배포는 전부 AWS(CodePipeline, CodeBuild, CodeDeploy)가 수행합니다. 예전 페이지에는 CodeBuild에서 `pnpm check`를 실행할 예정이라고 적었습니다. 실제로는 PR 필수 검사로 막고, CodeBuild에서는 `pnpm install --frozen-lockfile` 뒤 `pnpm build`만 실행합니다.
+
+GitHub 브랜치 규칙(ruleset)은 `main`과 `dev`에 PR 필수, 승인 1명, 필수 상태 검사(`Frontend Test`, `Backend Test`), 강제 푸시·삭제 금지를 적용합니다. `develop-frontend`는 `Frontend Test`가 필수입니다. `.github/workflows/test.yml`의 `Frontend Test`는 `pnpm --dir web check`로 다음 여섯 단계를 순서대로 실행하며, 하나라도 실패하면 작업이 실패합니다.
+
+1. `tsc --noEmit` (타입 검사)
+2. ESLint
+3. Prettier 검사
+4. Jest 단위 테스트
+5. Playwright E2E (Chromium, `USE_MSW=true` 모의 API)
+6. 운영 빌드 (webpack production)
+
+`main`에 커밋이 들어오면 `harudle-prod-pipeline`의 Source 단계가 감지해 CodeBuild를 시작합니다. 사람이 EC2에 접속해 `git pull`이나 빌드를 하지 않습니다.
+
+CodeBuild(`buildspec.yml`)는 백엔드·프론트엔드 Docker 이미지를 `linux/arm64`로 빌드하고 아키텍처를 검사합니다. 프론트엔드 입력 파일이 이전 빌드와 같으면 캐시 이미지를 재사용합니다. ECR은 쓰지 않습니다. 이미지를 `docker save`와 gzip으로 묶고 SHA-256 체크섬을 만들어 Compose 파일, `appspec.yml`, 배포 스크립트와 함께 아티팩트로 넘깁니다.
+
+CodeDeploy(`appspec.yml`)는 네 단계로 컨테이너를 교체합니다.
+
+| 단계 | 수행 내용 |
+| --- | --- |
+| BeforeInstall | ARM64 여부, Docker·Docker Compose·`jq` 설치 여부, `/opt/harudle/.env` 존재 확인 |
+| AfterInstall | 이미지 SHA-256 체크섬 검증 후 `docker load` |
+| ApplicationStart | `docker compose up --detach --no-build --force-recreate --remove-orphans`로 컨테이너 교체 (EC2에서 빌드하지 않음) |
+| ValidateService | 5초 간격 최대 60번(5분) 확인. 두 컨테이너 `healthy`, 프론트엔드 `/health` 응답, 백엔드 관리 포트 `/actuator/prometheus` 지표 응답을 모두 통과해야 성공. 실패 시 컨테이너 상태와 최근 로그 200줄을 남기고 실패 처리 |
+
+### 2-2. 확인 방법과 결과
+
+최근 배포 두 건의 PR 병합 시각과 서버 `bundle.js`의 `Last-Modified`(CodeBuild 빌드 시각)를 비교했습니다.
+
+| 배포 | 병합 시각 (UTC) | 서버 `bundle.js` `Last-Modified` (UTC) |
+| --- | --- | --- |
+| PR #612 `dev` → `stage` (dev 서버) | 2026-11-18 09:29:03 | 2026-11-18 09:32:08 |
+| PR #613 `stage` → `main` (운영) | 2026-11-19 02:27:16 | 2026-11-19 02:29:17 |
+
+병합 2~3분 뒤 사람 개입 없이 빌드가 시작됐습니다. `Last-Modified`는 빌드 시각이므로, 배포 완료 시각은 AWS 콘솔 기록 캡처로 보완합니다.
+
+> 📷 캡처: GitHub PR의 `Frontend Test` 통과 화면, CodePipeline 실행 기록, CodeDeploy 단계별(BeforeInstall ~ ValidateService) 성공 화면
+
+PR 검증부터 EC2 컨테이너 교체와 상태 검사까지 자동으로 이어집니다. 다만 검증 완료 전에 병합된 사례는 4절에 적었습니다.
+
+## 3. 배포 직후 최신 버전 적용
+
+### 3-1. 동작 방식
+
+웹팩 출력 파일 이름은 해시 없이 `bundle.js`로 고정돼 있습니다. 이미지 같은 `asset/resource` 파일만 기본 규칙으로 해시가 붙습니다. 그래서 최신 버전 적용은 프론트엔드 Nginx(`frontend/nginx/default.conf`)가 `location /` 아래 모든 정적 파일(`index.html`, `bundle.js`, `bundle.css` 포함)에 붙이는 `Cache-Control: no-cache`에 기대고 있습니다.
+
+```nginx
+location / {
+    try_files $uri $uri/ /index.html;
+    add_header Cache-Control "no-cache";
+    # ...
+}
+```
+
+`no-cache`는 파일을 저장하되 쓸 때마다 서버에 바뀌었는지 물어보라는 뜻입니다. Nginx가 `ETag`와 `Last-Modified`를 함께 보내므로, 바뀌지 않았으면 본문 없이 `304 Not Modified`로 끝나고 새 배포로 파일이 바뀌었으면 새 파일을 받습니다.
+
+웹팩은 `frontend/web/package.json`의 버전을 `__APP_VERSION__`으로 넣고, 설정 페이지에 `버전 2.7.0`처럼 표시합니다. 배포 성공과 동작 확인 뒤에는 담당자가 GitHub Actions의 `Frontend Release` 워크플로를 수동 실행해 `frontend-v2.7.0` 태그와 Release를 남깁니다.
+
+### 3-2. 확인 방법과 결과
+
+운영 서버의 `bundle.js` 응답 헤더와 버전 문자열을 확인했습니다.
+
+| 확인 항목 | 요청 방식 | 결과 |
+| --- | --- | --- |
+| 일반 요청 | `GET /bundle.js` | `200 OK`, 약 898KB, `Cache-Control: no-cache`, `ETag: "6afe5efd-db41f"` |
+| 재검증 요청 | `If-None-Match: "6afe5efd-db41f"` | `304 Not Modified` (본문 없음) |
+| 버전 일치 | 운영 `bundle.js` 내부 버전 vs `main`의 `frontend/web/package.json` | 둘 다 `2.7.0`으로 일치 |
+
+> 📷 캡처: 설정 페이지의 `버전 2.7.0` 표시 화면, 개발자 도구 Network 탭의 `bundle.js` `304 Not Modified` 응답 및 `Cache-Control: no-cache` 헤더
+
+배포 뒤 사용자가 페이지에 새로 접속하거나 새로고침하면 캐시를 지우지 않아도 최신 버전을 받습니다. 변경이 없을 때는 `304` 응답으로 본문을 다시 받지 않습니다. 이미 열어 둔 탭은 새로고침 전까지 이전 버전을 계속 실행합니다.
+
+## 4. 확인된 한계
+
+1. `main` 규칙에는 필수 검사를 건너뛸 수 있는 관리자 2명(bypass)이 등록돼 있습니다. 최근 `main` 병합 12건 중 4건(#564, #589, #595, #613)이 `Frontend Test`가 끝나기 전에 병합됐습니다. 예를 들어 #613은 PR을 연 지 26초 만에 병합됐습니다. 운영 빌드는 02:29(UTC)에 이미 시작됐고, `Frontend Test`는 그 뒤 02:35:37(UTC)에 성공으로 끝났습니다. 4건 모두 결과적으로 검사는 통과했지만, 배포가 검증 완료를 기다리지 않았습니다.
+2. 같은 코드는 앞 단계인 `develop-frontend`·`dev` PR에서 필수 검사를 이미 통과했습니다. 그래서 승격 PR(`stage` → `main`)을 빨리 병합하는 운영 관행이 생겼습니다. `stage` 브랜치에는 규칙이 없고, `dev` → `stage` PR에서는 검사가 돌지 않습니다.
+3. CodePipeline은 GitHub 검사 결과와 연결돼 있지 않습니다. `main`에 커밋이 들어오면 검사 결과와 상관없이 배포를 시작합니다.
+4. 개선 방향(아직 적용하지 않음): bypass를 없애거나 승격 PR도 검사 완료 후 병합하도록 규칙을 지키는 방법, 원래 계획대로 CodeBuild에서 `pnpm check`를 실행해 배포 파이프라인 안에서도 막는 방법이 있습니다. `bundle.js` 파일 이름에 `[contenthash]`를 붙이고 해시 파일은 오래 캐시하는 방식도 후보입니다.
+
+---
+
+관련 문서: 위키의 "development / production 빌드 및 배포 환경 분리", "시맨틱 버저닝 적용" / 저장소의 `buildspec.yml`, `appspec.yml`, `deploy/scripts/`, `frontend/nginx/default.conf`, `.github/workflows/test.yml`
