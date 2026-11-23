@@ -55,41 +55,19 @@ Playwright | 실제 브라우저에서 핵심 사용자 흐름 검증
 
 ## 7. CI에서 E2E를 실행하고 실패 원인 남기기
 
-9월에 정한 테스트 전략에서는 E2E를 로컬에서만 실행했습니다. 이번에는 E2E를 PR 검사에 넣고, 실패했을 때 원인을 바로 볼 수 있게 했습니다.
+### 바꾸게 된 이유
 
-### 출발점
+이전에는 E2E를 각자 PC에서만 실행했습니다. ([9월 27일에 작성한 이전 문서](https://github.com/woowacourse-teams/2026-Harudle/wiki/%5BFE%5D-%ED%85%8C%EC%8A%A4%ED%8A%B8-%EC%A0%84%EB%9E%B5-%EC%88%98%EB%A6%BD-%EB%B0%8F-%EC%A7%80%EA%B8%88%EA%B9%8C%EC%A7%80-%EA%B5%AC%ED%98%84%ED%95%9C-%EC%A3%BC%EC%9A%94-%EA%B8%B0%EB%8A%A5%EC%97%90-%EB%8C%80%ED%95%9C-%EC%9E%90%EB%8F%99%ED%99%94%EB%90%9C-%ED%85%8C%EC%8A%A4%ED%8A%B8-%EC%9E%91%EC%84%B1/53003d6303bd7a9f775afe39f90b52773252f10c)) PR 검사인 `pnpm check`에 E2E가 없어서 E2E가 깨져도 PR을 병합할 수 있었습니다.
 
-[9월 27일에 작성한 이전 문서](https://github.com/woowacourse-teams/2026-Harudle/wiki/%5BFE%5D-%ED%85%8C%EC%8A%A4%ED%8A%B8-%EC%A0%84%EB%9E%B5-%EC%88%98%EB%A6%BD-%EB%B0%8F-%EC%A7%80%EA%B8%88%EA%B9%8C%EC%A7%80-%EA%B5%AC%ED%98%84%ED%95%9C-%EC%A3%BC%EC%9A%94-%EA%B8%B0%EB%8A%A5%EC%97%90-%EB%8C%80%ED%95%9C-%EC%9E%90%EB%8F%99%ED%99%94%EB%90%9C-%ED%85%8C%EC%8A%A4%ED%8A%B8-%EC%9E%91%EC%84%B1/53003d6303bd7a9f775afe39f90b52773252f10c)에서는 Jest와 Playwright를 고르고, 카카오 로그인 흐름의 시나리오 3개를 실제 Chromium 브라우저로 검증했습니다. Playwright가 "이후 CI에서도 활용하기 좋다"고 적었지만 CI 연결은 계획으로만 남아 있었습니다.
+그러다 보니 테스트가 실제 화면과 어긋나 있었고, CI에 넣으려고 보니 스펙 파일 9개를 먼저 고쳐야 했습니다. 테스트가 실패해도 텍스트 로그만 남아 어떤 화면에서 실패했는지 알기 어려웠습니다. 이번에는 E2E를 PR 검사에 넣고, 실패한 순간의 화면을 남기기로 했습니다.
 
-돌아보면 세 가지가 부족했습니다.
+### 보완한 부분
 
-| 부족했던 점 | 생긴 문제 |
-| --- | --- |
-| E2E를 개발자 PC에서만 실행 | PR 검사인 `pnpm check`에 E2E가 없어서, E2E가 깨져도 PR을 병합할 수 있었습니다. |
-| 실행을 강제하지 않음 | 테스트가 실제 화면과 점점 어긋났습니다. CI에 넣을 때 스펙 파일 9개를 먼저 고쳐야 했습니다. |
-| 실패하면 텍스트 로그만 남음 | 어떤 화면에서 실패했는지 알기 어려웠습니다. |
+`check` 스크립트의 Jest와 빌드 사이에 `pnpm test:e2e`를 넣었습니다 ([#596](https://github.com/woowacourse-teams/2026-Harudle/pull/596)). 워크플로는 Chromium을 설치하고 `USE_MSW=true`로 MSW 모의 API를 씁니다. `Frontend Test`가 통과해야 병합할 수 있어서 E2E가 실패하면 병합할 수 없습니다.
 
-### 이번에 더한 것
+Playwright 기본 워커 수는 CPU 코어의 절반이라 10코어 노트북은 5개, 4코어 CI 러너는 2개로 돌아 실행 조건이 달랐습니다. `workers: 2`로 고정해 조건을 맞췄습니다 ([#600](https://github.com/woowacourse-teams/2026-Harudle/pull/600)).
 
-#### 1. PR 검사에서 E2E 실행
-
-테스트가 다시 화면과 어긋나지 않도록 E2E 통과를 병합 조건으로 만들었습니다. ([#596](https://github.com/woowacourse-teams/2026-Harudle/pull/596))
-
-`check` 스크립트의 Jest와 빌드 사이에 `pnpm test:e2e`를 넣었습니다.
-
-```json
-"check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test --ci --runInBand && pnpm test:e2e && pnpm build"
-```
-
-워크플로는 Chromium을 설치하고 `USE_MSW=true`를 설정합니다. 실제 백엔드 없이 MSW 모의 API로 실행하므로 서버 상태에 영향을 받지 않습니다. `develop-frontend`, `dev`, `main`은 `Frontend Test`가 통과해야 병합할 수 있어서, 이제 E2E가 실패하면 병합할 수 없습니다.
-
-#### 2. 로컬과 CI의 워커 수 통일
-
-Playwright의 기본 워커 수는 CPU 코어 수의 절반입니다. 10코어 노트북에서는 워커 5개가, 4코어 CI 러너에서는 워커 2개가 개발 서버 하나에 동시에 요청을 보내 실행 조건이 달랐습니다. 조건을 맞추기 위해 `playwright.config.ts`에 `workers: 2`를 고정했습니다. ([#600](https://github.com/woowacourse-teams/2026-Harudle/pull/600))
-
-#### 3. 실패한 순간의 화면과 실행 기록 남기기
-
-로컬에서 다시 재현하지 않아도 실패 원인을 볼 수 있도록 기록을 남겼습니다. ([#620](https://github.com/woowacourse-teams/2026-Harudle/pull/620))
+실패한 테스트만 스크린샷과 트레이스를 남기도록 설정했습니다 ([#620](https://github.com/woowacourse-teams/2026-Harudle/pull/620)).
 
 ```ts
 // frontend/web/playwright.config.ts
@@ -99,9 +77,9 @@ use: {
 },
 ```
 
-실패한 테스트만 스크린샷과 트레이스를 남깁니다. 통과한 테스트는 보고서 크기를 줄이기 위해 아무것도 남기지 않습니다. CI에서는 `github` 리포터를 추가했고, 실패하면 HTML 보고서를 `playwright-report` 아티팩트로 올려 7일간 보관합니다.
+CI에서는 `github` 리포터로 실패한 테스트 이름이 Actions 화면에 표시되고, HTML 보고서를 `playwright-report` 아티팩트로 7일간 보관합니다.
 
-아래는 E2E 2개가 실패한 [#623](https://github.com/woowacourse-teams/2026-Harudle/pull/623)의 첫 실행 화면입니다. 실패한 테스트 이름이 Annotations에 바로 표시되고, 아래 Artifacts에 `playwright-report`가 올라와 있습니다.
+아래는 E2E 2개가 실패한 실행 화면입니다. 실패한 테스트 이름과 `playwright-report` 아티팩트가 보입니다.
 
 ![E2E가 실패한 GitHub Actions 실행의 Annotations와 Artifacts](https://raw.githubusercontent.com/wiki/woowacourse-teams/2026-Harudle/images/test-strategy/01-actions-failure.png)
 
@@ -109,43 +87,20 @@ use: {
 
 ![Playwright 보고서의 실패한 테스트 오류 화면](https://raw.githubusercontent.com/wiki/woowacourse-teams/2026-Harudle/images/test-strategy/02-report-error.png)
 
-트레이스에서는 테스트가 진행된 순서와 실패한 순간의 화면을 함께 볼 수 있습니다. 이 테스트는 스켈레톤이 보이기를 기다렸지만, 그 순간 화면에는 스켈레톤이 없었습니다.
+트레이스에서는 테스트가 진행된 순서와 실패한 순간의 화면을 함께 볼 수 있습니다.
 
 ![Playwright 트레이스에서 본 실패 순간의 화면](https://raw.githubusercontent.com/wiki/woowacourse-teams/2026-Harudle/images/test-strategy/03-report-trace.png)
 
-이 PR은 버전 번호와 변경 내역만 바꾼 작업이었습니다. 그래서 변경과 무관한 실패로 판단했고, 재실행에서 통과했습니다.
+Playwright를 고른 이유가 모바일 검증이었고, 이번에 실제 모바일 버그에 썼습니다 ([#621](https://github.com/woowacourse-teams/2026-Harudle/pull/621)). 피드 화면 전체가 위로 밀리는 문제를 고치면서 390x844 터치 화면 기준 `e2e/feed-layout.spec.ts`를 추가했습니다. 피드의 문서 높이가 화면 높이와 같은지 검사하고, 수정 전에는 `Expected: 844, Received: 9012`로 실패했습니다.
 
-#### 4. 모바일 화면 레이아웃 회귀 테스트
-
-이전 문서에서 Playwright를 고른 가장 큰 이유는 모바일 환경 검증이었습니다. 이번에는 실제 모바일 버그에 활용했습니다. ([#621](https://github.com/woowacourse-teams/2026-Harudle/pull/621))
-
-모바일에서 피드 화면 전체가 위로 밀리는 문제를 고치면서, 390x844 터치 화면 기준의 `e2e/feed-layout.spec.ts`를 추가했습니다. 피드의 문서 높이가 화면 높이와 같은지 검사하며, 수정 전에는 `Expected: 844, Received: 9012`로 실패했습니다.
-
-아래는 Chromium 모바일 에뮬레이션에서 페이지를 350px 민 뒤 일기를 제출한 화면입니다. 수정 전에는 화면이 밀린 채 남고, 수정 후에는 제자리를 유지합니다.
+수정 전에는 화면이 위로 밀린 채 남았고, 수정 후에는 제자리를 유지합니다.
 
 | 수정 전 | 수정 후 |
 | :---: | :---: |
 | <img src="https://raw.githubusercontent.com/wiki/woowacourse-teams/2026-Harudle/images/test-strategy/04-mobile-before.png" alt="수정 전: 화면 전체가 위로 밀려 하단 탭바가 화면 중간에 떠 있음" width="260"> | <img src="https://raw.githubusercontent.com/wiki/woowacourse-teams/2026-Harudle/images/test-strategy/05-mobile-after.png" alt="수정 후: 헤더와 하단 탭바가 제자리에 있음" width="260"> |
 
-### 달라진 것
+### 이전/이후 비교
 
-| 구분 | 이전 문서 (9월 27일) | 현재 (`main` 기준) |
-| --- | --- | --- |
-| E2E 테스트 수 | 로그인 시나리오 3개 | 스펙 파일 22개, 테스트 180개 |
-| 실행 위치 | 개발자 PC에서만 직접 실행 | PR마다 GitHub Actions에서 실행, 실패하면 병합 불가 |
-| `pnpm check` 단계 | 타입 검사, 린트, 형식 검사, Jest, 빌드 | 타입 검사, 린트, 형식 검사, Jest, E2E, 빌드 |
-| 실패했을 때 | 텍스트 로그만 확인 | 실패한 테스트 이름 표시, 스크린샷과 트레이스가 담긴 보고서를 7일간 보관 |
+이전 문서에서는 E2E가 로그인 시나리오 3개였습니다. 지금은 스펙 파일 22개, 테스트 180개입니다. 이전에는 각자 PC에서만 실행했고, 지금은 PR마다 GitHub Actions에서 실행해 실패하면 병합할 수 없습니다. `pnpm check`는 타입 검사, 린트, 형식 검사, Jest, 빌드였고, 지금은 Jest와 빌드 사이에 E2E가 들어갑니다.
 
-이전 문서에 적었던 이후 계획도 대부분 채웠습니다.
-
-| 이후 계획 | 현재 |
-| --- | --- |
-| 월별 일기 조회 | E2E (`album.spec.ts`) |
-| 일기 작성 및 생성 | E2E (`diary-generation.spec.ts`) |
-| 일기 상세 조회와 삭제 | E2E (`diary-detail.spec.ts`) |
-| API 오류와 재시도 | E2E (여러 스펙의 재시도 시나리오) |
-| 하단 네비게이션 | Jest (`BottomNavigation.test.tsx`) |
-
-### 아직 남은 것
-
-`diary-generation.spec.ts`의 테스트 2개는 실행 속도에 따라 CI에서 가끔 실패합니다. 위 #623의 실패가 이 경우입니다. 원인은 페이지 경로가 바뀔 때마다 `DiaryGenerationNotice.tsx`의 폴링 타이머가 다시 시작되는 앱 코드 문제로 파악했습니다. 별도 변경으로 수정할 예정입니다.
+이전에는 실패하면 로그만 봤지만, 지금은 실패한 테스트 이름이 바로 보이고 스크린샷과 트레이스가 담긴 보고서를 7일간 받을 수 있습니다. 이전 문서에서 이후 계획으로 적었던 월별 일기 조회, 일기 작성과 생성, 일기 상세 조회와 삭제, API 오류와 재시도도 지금은 E2E로 검증합니다.
